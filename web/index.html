@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>해외주식 대시보드</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #121b2d;
+      --panel-2: #0f1728;
+      --line: rgba(148, 163, 184, 0.2);
+      --text: #e5ecff;
+      --muted: #95a4bf;
+      --good: #22c55e;
+      --bad: #ef4444;
+      --hold: #f59e0b;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 420px at -12% -25%, rgba(56, 189, 248, 0.24), transparent 60%),
+        radial-gradient(1000px 460px at 130% -20%, rgba(34, 197, 94, 0.12), transparent 60%),
+        var(--bg);
+      padding: 10px;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .app {
+      max-width: 1500px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 210px 1fr 250px;
+      gap: 8px;
+      height: calc(100vh - 20px);
+      align-items: stretch;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(18, 27, 45, 0.96), rgba(12, 19, 33, 0.96));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    .side {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .side-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.1px;
+    }
+
+    .side-help {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+      margin-bottom: 2px;
+    }
+
+    .target-list,
+    .log-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 5px;
+      overflow: auto;
+      min-height: 0;
+      flex: 1;
+    }
+    .left {
+      align-self: start;
+      height: auto;
+      min-height: 0;
+    }
+    .left .target-list {
+      flex: 0;
+      overflow: visible;
+    }
+    .right {
+      align-self: start;
+      height: auto;
+      min-height: 0;
+    }
+    .right .log-list {
+      flex: 0;
+      max-height: 360px;
+      overflow: auto;
+    }
+
+    .target-item,
+    .log-item {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+
+    .target-item.active {
+      border-color: rgba(56, 189, 248, 0.5);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.2);
+    }
+    .target-row {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+    .target-symbol {
+      font-weight: 700;
+      font-size: 12px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .target-price {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .target-signal {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .up { color: var(--good); }
+    .down { color: var(--bad); }
+    .flat { color: var(--muted); }
+
+    .log-time {
+      margin-top: 2px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .main {
+      padding: 12px;
+      display: grid;
+      grid-template-rows: auto auto auto 1fr;
+      gap: 10px;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.2px;
+    }
+
+    .meta {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+      line-height: 1.45;
+    }
+    .trade-toggle {
+      margin-top: 6px;
+      border: 1px solid var(--line);
+      background: #0f1728;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .trade-toggle.on {
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .trade-toggle.off {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .trade-toggle:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .mode-toggle {
+      margin-top: 6px;
+      border: 1px solid var(--line);
+      background: #0f1728;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      width: 100%;
+    }
+    .mode-toggle:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      min-width: 0;
+    }
+
+    .kpi.main-kpi {
+      padding: 10px;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+
+    .value {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .value.big {
+      font-size: 24px;
+    }
+
+    .small-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .small .value {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .chart-wrap {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 300px;
+    }
+
+    .chart-title {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: block;
+      border-radius: 8px;
+      background: rgba(4, 9, 18, 0.72);
+    }
+
+    .buy { color: var(--good); }
+    .sell { color: var(--bad); }
+    .hold { color: var(--hold); }
+
+    @media (max-width: 1400px) {
+      .app {
+        grid-template-columns: 210px 1fr 260px;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .small-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .chart-wrap { height: 260px; }
+    }
+
+    @media (max-width: 1080px) {
+      .app {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      body { height: auto; overflow: auto; }
+      .main {
+        order: 1;
+      }
+      .left {
+        order: 2;
+      }
+      .right {
+        order: 3;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .small-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .target-list, .log-list { overflow: visible; }
+      .chart-wrap { height: 300px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel side left">
+      <div class="side-title">타겟 종목</div>
+      <div class="side-help">감시 목록입니다. 현재 표시되는 종목의 가격을 함께 보여줍니다.</div>
+      <ul id="target_list" class="target-list"></ul>
+    </aside>
+
+    <main class="panel main">
+      <section class="top">
+        <div>
+          <h1>해외주식 투자 대시보드</h1>
+          <div class="meta">중요 지표를 한 화면에서 바로 확인할 수 있게 구성했습니다.</div>
+        </div>
+        <div class="status">
+          <div id="status_line">상태 확인 중...</div>
+          <button id="mode_toggle_btn" class="mode-toggle" type="button">연결 계좌로 전환</button>
+          <button id="trade_toggle_btn" class="trade-toggle off" type="button">거래 켜기</button>
+        </div>
+      </section>
+
+      <section class="kpi-grid">
+        <article class="kpi main-kpi">
+          <div id="equity_label" class="label">총 자산(USD)</div>
+          <div id="equity" class="value big">-</div>
+        </article>
+        <article class="kpi main-kpi">
+          <div class="label">손익(USD)</div>
+          <div id="pnl" class="value big">-</div>
+        </article>
+        <article class="kpi">
+          <div class="label">현재가(USD)</div>
+          <div id="price" class="value">-</div>
+        </article>
+        <article class="kpi">
+          <div class="label">보유 수량</div>
+          <div id="qty" class="value">-</div>
+        </article>
+        <article class="kpi">
+          <div class="label">현금(USD)</div>
+          <div id="cash" class="value">-</div>
+        </article>
+        <article class="kpi">
+          <div class="label">매매 신호</div>
+          <div id="signal" class="value">-</div>
+        </article>
+      </section>
+
+      <section class="small-grid">
+        <article class="kpi small"><div class="label">실행 모드</div><div id="mode" class="value">-</div></article>
+        <article class="kpi small"><div class="label">주문 기능</div><div id="trade_state" class="value">-</div></article>
+        <article class="kpi small"><div class="label">계좌번호</div><div id="account_no" class="value">-</div></article>
+        <article class="kpi small"><div class="label">계좌유형</div><div id="account_type" class="value">-</div></article>
+        <article class="kpi small"><div class="label">거래소/종목</div><div id="symbol_ex" class="value">-</div></article>
+      </section>
+
+      <section class="chart-wrap">
+        <div class="chart-title">총 자산 추이 (최근)</div>
+        <canvas id="chart" width="980" height="290"></canvas>
+      </section>
+    </main>
+
+    <aside class="panel side right">
+      <div class="side-title">거래 로그</div>
+      <div class="side-help">최근 신호와 수량 변화를 시간순으로 보여줍니다.</div>
+      <ul id="log_list" class="log-list"></ul>
+    </aside>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+    const canvas = $("chart");
+    const ctx = canvas.getContext("2d");
+    const targetList = $("target_list");
+    const logList = $("log_list");
+    const modeToggleBtn = $("mode_toggle_btn");
+    const tradeToggleBtn = $("trade_toggle_btn");
+    let latestTradingEnabled = false;
+    let latestBrokerMode = "sample";
+    let toggleBusy = false;
+
+    const modeMap = {
+      sample: "샘플 모드",
+      connected: "연결 계좌 모드",
+    };
+    const signalMap = { BUY: "매수", SELL: "매도", HOLD: "관망" };
+    const companyNameKo = {
+      AAPL: "애플",
+      MSFT: "마이크로소프트",
+      NVDA: "엔비디아",
+      GOOGL: "알파벳",
+      AMZN: "아마존",
+      META: "메타",
+      AVGO: "브로드컴",
+      TSLA: "테슬라",
+      ADBE: "어도비",
+      AMD: "AMD",
+      CSCO: "시스코",
+      INTU: "인튜이트",
+      NFLX: "넷플릭스",
+      QCOM: "퀄컴",
+      AMAT: "어플라이드 머티어리얼즈",
+      PANW: "팔로알토 네트웍스",
+      CRWD: "크라우드스트라이크",
+      ADSK: "오토데스크",
+    };
+
+    async function fetchJson(file) {
+      const res = await fetch(`${file}?t=${Date.now()}`);
+      if (!res.ok) throw new Error(`${file} not ready`);
+      return res.json();
+    }
+
+    function drawChart(values) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!values.length) return;
+
+      const pad = 26;
+      const w = canvas.width - pad * 2;
+      const h = canvas.height - pad * 2;
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const range = Math.max(1, max - min);
+
+      ctx.strokeStyle = "rgba(148,163,184,0.35)";
+      ctx.beginPath();
+      ctx.moveTo(pad, pad);
+      ctx.lineTo(pad, canvas.height - pad);
+      ctx.lineTo(canvas.width - pad, canvas.height - pad);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      values.forEach((v, i) => {
+        const x = pad + (i * w) / Math.max(1, values.length - 1);
+        const y = pad + (1 - (v - min) / range) * h;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#95a4bf";
+      ctx.font = "12px Pretendard, sans-serif";
+      ctx.fillText(`최저 ${fmt(min)}`, pad + 8, pad + 13);
+      ctx.fillText(`최고 ${fmt(max)}`, pad + 8, pad + 30);
+    }
+
+    function renderTargets(status) {
+      const targets = Array.isArray(status.targets) && status.targets.length ? status.targets : [status.symbol || "-"];
+      const targetStats = status.target_stats || {};
+      const targetSignals = (status.data && status.data.target_signals) || {};
+      const focusSymbol = (status.data && status.data.focus_symbol) || status.symbol || "";
+      const mainSignal = (status.data && status.data.signal) || "HOLD";
+      targetList.innerHTML = targets
+        .map((symbol, i) => {
+          const st = targetStats[symbol] || {};
+          const p = st.price;
+          const ch = st.change_pct;
+          const ud = st.updown || "N/A";
+          const sg = targetSignals[symbol] || (symbol === focusSymbol ? mainSignal : "HOLD");
+          const sgLabel = signalMap[sg] || sg;
+          const sgCls = sg === "BUY" ? "up" : sg === "SELL" ? "down" : "flat";
+          const arrow = ud === "UP" ? "▲" : ud === "DOWN" ? "▼" : ud === "FLAT" ? "■" : "·";
+          const cls = ud === "UP" ? "up" : ud === "DOWN" ? "down" : "flat";
+          const priceText = p !== undefined && p !== null ? `$ ${fmt(p)} ${arrow} ${ch ?? 0}%` : "조회실패";
+          const nameKo = companyNameKo[symbol] || "회사명 미등록";
+          return `<li class="target-item">
+            <div class="target-row">
+              <div class="target-symbol">${symbol} · ${nameKo}</div>
+              <div class="target-price ${cls}">${priceText}</div>
+              <div class="target-signal ${sgCls}">신호: ${sgLabel}</div>
+            </div>
+          </li>`;
+        })
+        .join("");
+    }
+
+    function renderLogs(history) {
+      if (!Array.isArray(history) || !history.length) {
+        logList.innerHTML = '<li class="log-item">아직 로그가 없습니다.</li>';
+        return;
+      }
+
+      const logs = [];
+      history.slice(-260).forEach((h) => {
+        const d = h.data || {};
+        const events = Array.isArray(d.events) ? d.events : [];
+        events.forEach((ev) => {
+          let text = `[${ev.symbol || "-"}] ${ev.type || "EVENT"}`;
+          if (ev.qty !== undefined && ev.qty !== null) text += ` 수량 ${ev.qty}`;
+          if (ev.price !== undefined && ev.price !== null) text += ` / 가격 ${ev.price}`;
+          if (ev.reason) text += ` / 사유 ${ev.reason}`;
+          logs.push({
+            text,
+            time: d.time || h.updated_at || "-",
+          });
+        });
+      });
+
+      if (!logs.length) {
+        logList.innerHTML = '<li class="log-item">아직 체결/청산 로그가 없습니다.</li>';
+        return;
+      }
+
+      logList.innerHTML = logs
+        .slice(-45)
+        .reverse()
+        .map((x) => `<li class="log-item"><div>${x.text}</div><div class="log-time">${x.time}</div></li>`)
+        .join("");
+    }
+
+    function renderStatus(s) {
+      const d = s.data || {};
+      const a = s.account || {};
+      const isSampleMode = (s.broker_mode || "") === "sample";
+      latestTradingEnabled = Boolean(d.trading_enabled);
+      latestBrokerMode = s.broker_mode || "sample";
+
+      const reason = d.halt_reason ? ` | 중지사유: ${d.halt_reason}` : "";
+      $("status_line").textContent = `API 상태: ${s.api_status || "-"} | 업데이트: ${s.updated_at || "-"}${reason}`;
+      $("equity_label").textContent = isSampleMode ? "가상 머니(USD)" : "총 자산(USD)";
+
+      $("equity").textContent = d.equity !== undefined ? fmt(d.equity) : "-";
+      $("pnl").textContent = d.pnl !== undefined ? fmt(d.pnl) : "-";
+      $("pnl").className = "value big " + (Number(d.pnl || 0) >= 0 ? "buy" : "sell");
+
+      $("price").textContent = d.price !== undefined ? fmt(d.price) : "-";
+      $("qty").textContent = d.qty ?? "-";
+      $("cash").textContent = d.cash !== undefined ? fmt(d.cash) : "-";
+
+      $("signal").textContent = signalMap[d.signal] || d.signal || "-";
+      $("signal").className = "value " + String(d.signal || "").toLowerCase();
+
+      $("mode").textContent = modeMap[s.broker_mode] || s.broker_mode || "-";
+      modeToggleBtn.textContent = latestBrokerMode === "connected" ? "모의투자로 전환" : "연결 계좌로 전환";
+      modeToggleBtn.disabled = toggleBusy;
+      $("trade_state").textContent = d.trading_enabled ? "활성" : "중지";
+      $("trade_state").className = "value " + (d.trading_enabled ? "buy" : "hold");
+      tradeToggleBtn.textContent = latestTradingEnabled ? "거래 끄기" : "거래 켜기";
+      tradeToggleBtn.className = "trade-toggle " + (latestTradingEnabled ? "on" : "off");
+      tradeToggleBtn.disabled = toggleBusy;
+
+      $("account_no").textContent = a.account_no_masked || "-";
+      $("account_type").textContent = a.account_type || "-";
+      $("symbol_ex").textContent = `${s.exchange || "-"} / ${s.symbol || "-"}`;
+    }
+
+    async function toggleTrading() {
+      if (toggleBusy) return;
+      toggleBusy = true;
+      tradeToggleBtn.disabled = true;
+      try {
+        const next = !latestTradingEnabled;
+        const res = await fetch("/api/trading", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trading_enabled: next }),
+        });
+        if (!res.ok) throw new Error("toggle failed");
+        await tick();
+      } catch {
+        $("status_line").textContent = "거래 상태 변경에 실패했습니다. run.py와 대시보드를 같은 주소로 열어주세요.";
+      } finally {
+        toggleBusy = false;
+        tradeToggleBtn.disabled = false;
+      }
+    }
+
+    async function toggleBrokerMode() {
+      if (toggleBusy) return;
+      toggleBusy = true;
+      modeToggleBtn.disabled = true;
+      tradeToggleBtn.disabled = true;
+      try {
+        const nextMode = latestBrokerMode === "connected" ? "sample" : "connected";
+        const res = await fetch("/api/mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ broker_mode: nextMode }),
+        });
+        if (!res.ok) throw new Error("mode toggle failed");
+        await tick();
+      } catch {
+        $("status_line").textContent = "모드 전환에 실패했습니다. run.py와 대시보드를 같은 주소로 열어주세요.";
+      } finally {
+        toggleBusy = false;
+        modeToggleBtn.disabled = false;
+        tradeToggleBtn.disabled = false;
+      }
+    }
+
+    async function tick() {
+      try {
+        const [status, history] = await Promise.all([
+          fetchJson("status.json"),
+          fetchJson("history.json").catch(() => []),
+        ]);
+        renderStatus(status);
+        renderTargets(status);
+        renderLogs(history);
+        drawChart(history.slice(-200).map((x) => Number(x?.data?.equity || 0)));
+      } catch {
+        $("status_line").textContent = "상태 파일을 기다리는 중입니다. run.py를 실행해 주세요.";
+      }
+    }
+
+    tick();
+    setInterval(tick, 1000);
+    tradeToggleBtn.addEventListener("click", toggleTrading);
+    modeToggleBtn.addEventListener("click", toggleBrokerMode);
+  </script>
+</body>
+</html>
